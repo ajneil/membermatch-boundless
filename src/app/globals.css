@@ -1,3 +1,43 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+  Palette inspired by a Boundless-style membership organisation (red primary,
+  dark teal headings, cool blue-grey surfaces). Original styling — not a copy of
+  Boundless branding. Tokens are mirrored into tailwind.config.ts so they can be
+  used as semantic utility classes (bg-surface, text-secondary, etc.).
+*/
+:root {
+  --color-background: #f5f8fb; /* cool blue-grey page background */
+  --color-surface: #ffffff;
+  --color-surface-soft: #ebf1fa; /* light blue-grey surface */
+  --color-surface-muted: #eff4f6; /* slightly warmer surface variant */
+  --color-primary: #e5202e; /* red — primary CTA */
+  --color-primary-dark: #b8181f; /* darker red for hover states */
+  --color-secondary: #36535f; /* dark teal — headings, nav, key text */
+  --color-secondary-light: #4f6873; /* lighter teal for secondary elements */
+  --color-link: #2b5fa6; /* blue for links */
+  --color-success: #2e7d5b;
+  --color-warning: #b86b00;
+  --color-error: #cc1b27;
+  --color-text-primary: #090e10; /* near-black body text */
+  --color-text-secondary: #687e87; /* muted teal-grey */
+  --color-border: #dfecea;
+  --color-border-soft: #e8eff6;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: Inter, "DM Sans", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible, consistent focus ring for keyboard users across interactive elements. */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-link);
+  outline-offset: 2px;
+}
