@@ -37,6 +37,20 @@ Do not assume older Pages Router conventions.
 
 ---
 
+## Structure Rules (feature-sliced)
+
+- Code lives in feature slices: `src/features/<feature>/`. The first/only feature is
+  `recommendations`. Stretch features (history, saved preferences, admin catalogue) are new
+  sibling slices, not additions to an existing one.
+- Import boundary: `app/` → `features/*` → `components/` + `lib/`. **Features must not import
+  each other** — promote anything shared to `lib/` or `components/`.
+- Server-only code lives under `features/*/server/**` (and `lib/auth/verify-token`) and must
+  never be imported by a client component. The `app/api/recommend/route.ts` handler is the
+  only thing that imports the recommendations `server/` modules.
+- Don't pre-create empty slices for features that aren't being built.
+
+---
+
 ## Environment Variable Rules
 
 - Client-exposed Firebase config must use `NEXT_PUBLIC_` variables.
@@ -126,8 +140,9 @@ Do not add these unless explicitly requested after core completion:
 Follow the differentiated strategy in `ARCHITECTURE.md` — high coverage where logic lives,
 selective coverage on UI, one E2E happy path. Do not chase a coverage number.
 
-- **Test-first** for `lib/ai/**`, `lib/validation/**`, and the API route: write the failing
-  test against the contract, then implement. This is also how generated code is verified.
+- **Test-first** for `features/recommendations/server/**`, `features/recommendations/schema.ts`,
+  and the API route: write the failing test against the contract, then implement. This is also
+  how generated code is verified.
 - Run API and E2E tests against `AI_PROVIDER=mock` so they are deterministic — never hit
   the live model in tests.
 - Components: cover behaviour users depend on (validation, the three async states), not

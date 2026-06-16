@@ -171,7 +171,7 @@ This keeps the app swappable if the provider needs to change.
 
 ## Schema Rule
 
-Define schemas in `src/lib/ai/schema.ts` and infer types from them.
+Define schemas in `src/features/recommendations/schema.ts` and infer types from them.
 
 Use Zod for:
 
@@ -185,48 +185,29 @@ Do not duplicate TypeScript interfaces manually where `z.infer` can be used.
 
 ## Folder Structure
 
-Follow this structure unless there is a strong reason not to:
+**Feature-sliced** (Bulletproof-React style) — see `ARCHITECTURE.md` for the full tree and
+rationale. Each feature owns its UI, client API, server logic, and tests; shared concerns
+live in `components/` and `lib/`. One feature ships now (`recommendations`); stretch features
+slot in as siblings.
 
 ```txt
 src/
-  app/
-    layout.tsx
-    page.tsx
-    api/
-      recommend/
-        route.ts
-
-  components/
-    AppShell/
-    AuthGate/
-    RecommendationForm/
-    RecommendationResults/
-    BenefitCard/
-    EmptyState/
-    ErrorMessage/
-
-  lib/
-    ai/
-      provider.ts
-      recommend.ts
-      prompt.ts
-      schema.ts
-      types.ts
-    benefits/
-      catalogue.ts
-      types.ts
-    auth/
-      firebase-client.ts
-      useAuth.ts
-    validation/
-      request.ts
-
-  tests/
-    ai-schema.test.ts
-    prompt.test.ts
+  app/                          # routing only; api/recommend/route.ts delegates to the feature
+  features/
+    recommendations/
+      components/               # RecommendationForm, RecommendationResults, BenefitCard
+      api/                      # client fetch to /api/recommend
+      server/                   # provider(.vertex/.gemini/.mock), recommend, prompt, grounding, catalogue
+      schema.ts                 # Zod request + AI response schemas
+      types.ts                  # z.infer types
+      tests/
+  components/                   # shared UI: AppShell, AuthGate, EmptyState, ErrorMessage
+  lib/                          # shared: auth (firebase-client, useAuth, verify-token), http (rate-limit)
 ```
 
-Prefer small files and clear names. Avoid large catch-all utility files.
+Import boundary: `app/` → `features/*` → `components/` + `lib/`. Features must not import each
+other. Server-only modules (`features/*/server/**`, `lib/auth/verify-token`) must never be
+imported by client components. Prefer small files and clear names; avoid catch-all utils.
 
 ---
 
@@ -294,9 +275,10 @@ Use a **differentiated strategy** (full detail in `ARCHITECTURE.md`): test-first
 logic layers, selective component tests, one Playwright happy path. Coverage where it
 matters, not a coverage percentage.
 
-- **Test-first** for `lib/ai/**` (schema, prompt, grounding, recommend pipeline),
-  `lib/validation/**`, and the API route. Write the failing test against the contract, then
-  implement — this also holds AI-generated code to its contract.
+- **Test-first** for `features/recommendations/server/**` (provider, prompt, grounding,
+  recommend pipeline), `features/recommendations/schema.ts`, and the API route. Write the
+  failing test against the contract, then implement — this also holds AI-generated code to
+  its contract.
 - **Selective component tests** (RTL): form validation, results render, the loading/empty/
   error states. Avoid brittle, snapshot-heavy tests.
 - **One E2E** (Playwright): sign in → submit → grounded cards, run with `AI_PROVIDER=mock`

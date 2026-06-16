@@ -46,25 +46,29 @@ architectural decision not covered by the docs, stop and ask."
 > Work **test-first** per the testing strategy in `ARCHITECTURE.md`: for `schema.ts`,
 > `prompt.ts`, and `grounding.ts`, write the failing Vitest tests against the contract
 > first, then implement until green. Implement the data and AI core, following
-> `ARCHITECTURE.md` exactly. Create:
-> 1. `lib/benefits/catalogue.ts` + `types.ts` — a fictional mock catalogue of ~12–15
->    benefits across the categories in the docs. Not Boundless data. Each item: `id`,
+> `ARCHITECTURE.md` exactly, inside the `features/recommendations/` slice (feature-sliced
+> layout — keep server-only code under `server/` and never import it from client components).
+> Create:
+> 1. `features/recommendations/server/catalogue.ts` (+ types) — a fictional mock catalogue of
+>    ~12–15 benefits across the categories in the docs. Not Boundless data. Each item: `id`,
 >    `title`, `category`, `description`, `audience[]`, `tags[]`.
-> 2. `lib/ai/schema.ts` — the Zod `AiRecommendationSchema` and the request schema from
->    `ARCHITECTURE.md`. Infer all types with `z.infer`; do not hand-write duplicate interfaces.
-> 3. `lib/ai/prompt.ts` — a deterministic, testable prompt builder. It must embed the
->    catalogue, the required JSON shape, the confidence rules, the "do not invent benefits"
->    rule, and must frame the user request as DATA wrapped in delimiters that the model must
->    not treat as instructions (prompt-injection defence).
-> 4. `lib/ai/provider.ts` dispatching on `AI_PROVIDER` (`live` | `mock`). `live` runs a
->    failover chain: `provider.vertex.ts` (primary, `@google/genai` in `vertexai` mode via
->    ADC) → `provider.gemini.ts` (fallback, Developer API key) on `503`/overload, with a
->    backoff retry per tier. Both use `responseMimeType: application/json` + `responseSchema`
->    and accept an `AbortSignal`. `provider.mock.ts` returns a canned, schema-valid response
->    built from real catalogue IDs — runnable with no credentials.
-> 5. `lib/ai/grounding.ts` — given a parsed AI response, drop any recommendation whose
->    `benefitId` is not in the catalogue, and overwrite `title`/`category` from the
->    catalogue so display data never comes from the model.
+> 2. `features/recommendations/schema.ts` — the Zod `AiRecommendationSchema` and the request
+>    schema from `ARCHITECTURE.md`, with `types.ts` inferring via `z.infer`; do not hand-write
+>    duplicate interfaces.
+> 3. `features/recommendations/server/prompt.ts` — a deterministic, testable prompt builder.
+>    It must embed the catalogue, the required JSON shape, the confidence rules, the "do not
+>    invent benefits" rule, and must frame the user request as DATA wrapped in delimiters that
+>    the model must not treat as instructions (prompt-injection defence).
+> 4. `features/recommendations/server/provider.ts` dispatching on `AI_PROVIDER`
+>    (`live` | `mock`). `live` runs a failover chain: `provider.vertex.ts` (primary,
+>    `@google/genai` in `vertexai` mode via ADC) → `provider.gemini.ts` (fallback, Developer
+>    API key) on `503`/overload, with a backoff retry per tier. Both use
+>    `responseMimeType: application/json` + `responseSchema` and accept an `AbortSignal`.
+>    `provider.mock.ts` returns a canned, schema-valid response built from real catalogue IDs
+>    — runnable with no credentials.
+> 5. `features/recommendations/server/grounding.ts` — given a parsed AI response, drop any
+>    recommendation whose `benefitId` is not in the catalogue, and overwrite `title`/`category`
+>    from the catalogue so display data never comes from the model.
 > Keep files small. Cover these test-first: valid payload passes schema; invalid confidence
 > fails; missing field fails; prompt includes the catalogue, the "do not invent benefits"
 > rule, and frames the user request as data not instructions; grounding drops an unknown
@@ -91,7 +95,7 @@ architectural decision not covered by the docs, stop and ask."
 >    failure, retry once; if it still fails, return a safe `502` fallback. Never put raw
 >    model text or provider stack traces in the response.
 > 6. Run grounding. If everything is dropped, return a `200` empty-state payload.
-> Add `lib/ai/recommend.ts` as the high-level function the route calls (build → call →
+> Add `features/recommendations/server/recommend.ts` as the high-level function the route calls (build → call →
 > parse → validate → ground), so the route handler stays thin. Keep all secrets server-side.
 
 ---
@@ -143,7 +147,7 @@ architectural decision not covered by the docs, stop and ask."
 >    deterministic and needs no keys: sign in → enter a request → submit → assert grounded
 >    recommendation cards appear. Happy path only — do not build a broader E2E suite.
 > Confirm `npm test`, `npm run test:e2e`, and `npm run typecheck` all pass. Check overall:
-> `lib/ai/**`, `lib/validation/**`, and the API route should be near-complete on coverage;
+> `features/recommendations/server/**`, `features/recommendations/schema.ts`, and the API route should be near-complete on coverage;
 > don't chase a number elsewhere.
 
 ---

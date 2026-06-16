@@ -91,72 +91,69 @@ Client renders recommendation cards
 
 ## Folder Structure
 
+**Feature-sliced** (Bulletproof-React style). Each feature owns its UI, client API call,
+server logic, and tests; truly shared concerns live in `components/` and `lib/`. The app
+ships with one feature (`recommendations`); the stretch goals (history, saved preferences,
+admin catalogue) each slot in as a sibling slice without touching existing code.
+
+**Import boundary:** `app/` → `features/*` → `components/` + `lib/`. Features must not import
+each other; cross-feature sharing is promoted to `lib/` or `components/`. Server-only modules
+(`features/*/server/**`, `lib/auth/verify-token`) must never be imported by client components.
+
 ```txt
 src/
-  app/
+  app/                              # routing only — thin; delegates to features
     layout.tsx
     page.tsx
-    api/
-      recommend/
-        route.ts
     login/
       page.tsx
+    api/
+      recommend/
+        route.ts                    # imports features/recommendations/server
 
-  components/
+  features/
+    recommendations/
+      components/
+        RecommendationForm/         # .tsx + .test.tsx + index.ts
+        RecommendationResults/
+        BenefitCard/
+      api/
+        recommend.ts                # client-side fetch() to /api/recommend
+      server/                       # server-only — never imported by client
+        provider.ts                 # dispatcher (live | mock) + live failover chain
+        provider.vertex.ts          # primary: Gemini Flash via Vertex (@google/genai)
+        provider.gemini.ts          # fallback: Gemini Flash via Developer API key
+        provider.mock.ts            # canned schema-valid response, no creds needed
+        recommend.ts                # high-level pipeline: build → call → parse → validate → ground
+        prompt.ts                   # prompt construction
+        grounding.ts                # cross-check benefitIds against the catalogue
+        catalogue.ts                # mock benefits catalogue
+      schema.ts                     # Zod request + AI response schemas (shared client/server)
+      types.ts                      # z.infer types
+      tests/
+        schema.test.ts
+        prompt.test.ts
+        grounding.test.ts
+        recommend.test.ts           # pipeline, using the mock provider
+        api-recommend.test.ts       # route status codes
+
+  components/                       # shared, feature-agnostic UI
     AppShell/
-      AppShell.tsx
-      index.ts
     AuthGate/
-      AuthGate.tsx
-      index.ts
-    RecommendationForm/
-      RecommendationForm.tsx
-      RecommendationForm.test.tsx
-      index.ts
-    RecommendationResults/
-      RecommendationResults.tsx
-      index.ts
-    BenefitCard/
-      BenefitCard.tsx
-      index.ts
     EmptyState/
-      EmptyState.tsx
-      index.ts
     ErrorMessage/
-      ErrorMessage.tsx
-      index.ts
 
-  lib/
-    ai/
-      provider.ts               # dispatcher (live | mock) + live failover chain
-      provider.vertex.ts        # primary: Gemini Flash via Vertex (@google/genai, vertexai mode)
-      provider.gemini.ts        # fallback: Gemini Flash via Developer API key
-      provider.mock.ts          # canned schema-valid response, no keys needed
-      recommend.ts              # high-level recommendation function
-      prompt.ts                 # prompt construction
-      schema.ts                 # Zod response schema
-      grounding.ts              # cross-check benefitIds against the catalogue
-      types.ts
-    benefits/
-      catalogue.ts              # mock benefits catalogue
-      types.ts
+  lib/                              # shared, preconfigured modules
     auth/
-      firebase-client.ts        # client SDK + useAuth
+      firebase-client.ts            # client SDK + useAuth
       useAuth.ts
-      verify-token.ts           # server-side ID token check for the API route
+      verify-token.ts               # server-only ID token verification
     http/
-      rate-limit.ts             # simple in-memory limiter for /api/recommend
-    validation/
-      request.ts                # request input schema
-
-  tests/
-    ai-schema.test.ts
-    request-validation.test.ts
-    prompt.test.ts
-    grounding.test.ts
-    recommend.test.ts          # pipeline, using the mock provider
-    api-recommend.test.ts      # route status codes
+      rate-limit.ts                 # in-memory limiter for /api/recommend
 ```
+
+Future stretch features sit alongside, e.g. `features/history/`, `features/saved-preferences/`,
+`features/admin-catalogue/` — each self-contained.
 
 End-to-end specs live outside `src/`:
 
@@ -287,6 +284,13 @@ to the next — a path *distinct* from the single retry used for malformed JSON 
 (capacity vs content). If the whole chain is exhausted the route returns a controlled
 `502`/empty state, and the **recorded demo runs in `AI_PROVIDER=mock`** so provider capacity
 can never affect the submission.
+
+**Same model, different gateway.** Vertex and the Developer API serve the *same* underlying
+Gemini Flash model, so failover swaps the access surface, not the model — schema behaviour
+and answer quality stay consistent across tiers. Note that the two surfaces auth differently
+(Vertex = IAM/ADC, keyless; Developer API = `GEMINI_API_KEY`) and their **model ID strings
+and region/version availability can differ**. Each adapter therefore pins its own model name
+for its surface rather than sharing one constant.
 
 ### Grounding (`grounding.ts`)
 
@@ -452,8 +456,9 @@ live-model flakiness — so they are fast and reliable in CI and local runs.
 
 ### Coverage targets
 
-- Aim for high coverage on `lib/ai/**`, `lib/validation/**`, and the API route — these are
-  the contract-bearing modules and should be near-complete.
+- Aim for high coverage on `features/recommendations/server/**`,
+  `features/recommendations/schema.ts`, and the API route — these are the contract-bearing
+  modules and should be near-complete.
 - Components and pages: cover the behaviours a user depends on (validation, the three async
   states), not every prop permutation. Avoid brittle snapshot-heavy tests.
 - One Playwright spec, mock mode, happy path only. Do not build a broad E2E suite.
