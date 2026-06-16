@@ -67,6 +67,16 @@ env:
 
   # --- Firebase client config (safe to expose; baked into the client bundle) ---
   # NEXT_PUBLIC_ vars must be available at BUILD so they are inlined, and at RUNTIME.
+
+  # Disable sign-in for the deployed mock demo: the client sends no auth header
+  # and Firebase is never initialised, mirroring the server's mock auth bypass
+  # (AI_PROVIDER=mock above). Flip to "false" when live + sign-in ships.
+  - variable: NEXT_PUBLIC_AUTH_DISABLED
+    value: "true"
+    availability:
+      - BUILD
+      - RUNTIME
+
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: AIzaSyCukiQCmJRo-Zj8VH1aeKA67jeIXaVfIIg
     availability:
