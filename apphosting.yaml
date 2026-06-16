@@ -18,11 +18,12 @@ runConfig:
 
 env:
   # --- AI provider (server-side only) ---
-  # Deployed in MOCK until the auth UI (Phase 5) lands: mock bypasses auth and
-  # needs no credentials, so the live URL is demoable end-to-end without 401s.
-  # Flip back to `live` once sign-in ships and GEMINI_API_KEY is set.
+  # LIVE: real recommendations via Vertex AI (primary), keyless through the App
+  # Hosting runtime service account. Gemini Developer API is the documented
+  # fallback tier. Auth is the real gate (NEXT_PUBLIC_AUTH_DISABLED=false below),
+  # so the deployed URL requires a Google sign-in.
   - variable: AI_PROVIDER
-    value: mock
+    value: live
     availability:
       - RUNTIME
 
@@ -65,12 +66,11 @@ env:
     availability:
       - RUNTIME
 
-  # Client-side auth bypass. Pairs with AI_PROVIDER=mock: when "true" the UI
-  # AuthGate renders without Firebase sign-in and the client sends no ID token,
-  # so the deployed mock demo works with no Firebase project. Flip to "false"
-  # alongside AI_PROVIDER=live once the sign-in flow is the real gate.
+  # Client-side auth gate. "false" = real Firebase sign-in gates the form and the
+  # client attaches the ID token (pairs with AI_PROVIDER=live). Set "true" only to
+  # serve a credential-free mock demo (no Firebase sign-in, no ID token).
   - variable: NEXT_PUBLIC_AUTH_DISABLED
-    value: "true"
+    value: "false"
     availability:
       - BUILD
       - RUNTIME
