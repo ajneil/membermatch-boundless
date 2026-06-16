@@ -227,6 +227,23 @@ playwright.config.ts
 | All recommendations fail grounding | `200` empty-state payload (treat as "no strong match") |
 | Unexpected error | `500` with generic message |
 
+#### Response envelope (integration seam)
+
+This is the contract between the route (server) and the UI client, and is **pinned** so the
+two parallel build streams cannot diverge. The freeze fixes the *shape of the data*; this
+fixes the *shape of the response*.
+
+- **Success (`200`):** the body is the bare grounded `AiRecommendation` object —
+  `{ userIntentSummary, recommendations[], missingInformation[], followUpQuestion? }`.
+  No wrapper, no `data`/`status` envelope. The grounded-empty case is still a `200` with a
+  valid `AiRecommendation` whose `recommendations` is `[]`.
+- **Error (non-`2xx`):** the body is `{ error: string }` — a safe, user-facing message only.
+  Never raw model output, provider messages, or stack traces.
+
+The client (`features/recommendations/api/recommend.ts`) parses a `200` directly as
+`AiRecommendation` (re-validating with the Zod schema is fine), and reads `error` from any
+non-`2xx`.
+
 #### Endpoint Authentication
 
 Auth is lightweight for the UI, but `/api/recommend` calls a **billable** provider, so the
