@@ -279,6 +279,19 @@ Manager is `GEMINI_API_KEY`. Locally, Vertex uses `gcloud auth application-defau
 
 ---
 
+## Reviewing the live app
+
+The deployed app runs in **live mode** — real recommendations via Vertex AI:
+
+**https://membermatch-boundless--membermatch-boundless.europe-west4.hosted.app**
+
+It requires a **Google sign-in** (the real auth gate). If you'd rather review with no
+credentials at all, run it locally in mock mode (`AI_PROVIDER=mock npm run dev`) — that path
+needs no Firebase project and no AI keys, and exercises the full form → API → grounded-cards
+flow.
+
+---
+
 ## Demo Flow
 
 1. Sign in
