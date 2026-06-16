@@ -269,7 +269,7 @@ npm run typecheck
 | `VERTEX_PROJECT_ID` | live | Vertex AI project (primary provider) |
 | `VERTEX_LOCATION` | live | Vertex region, e.g. `europe-west2` |
 | `GEMINI_API_KEY` | live | Gemini Developer API key (fallback tier) |
-| `AI_REQUEST_TIMEOUT_MS` | live | Provider call timeout (default `10000`) |
+| `AI_REQUEST_TIMEOUT_MS` | live | Provider call timeout (default `30000`; sized for cold-start latency) |
 | `AI_MAX_RETRIES` | live | Backoff retries per tier before failing over |
 | `FIREBASE_PROJECT_ID` | live | Server-side Firebase Admin (ID-token verification) |
 
