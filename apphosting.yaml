@@ -65,6 +65,16 @@ env:
     availability:
       - RUNTIME
 
+  # Client-side auth bypass. Pairs with AI_PROVIDER=mock: when "true" the UI
+  # AuthGate renders without Firebase sign-in and the client sends no ID token,
+  # so the deployed mock demo works with no Firebase project. Flip to "false"
+  # alongside AI_PROVIDER=live once the sign-in flow is the real gate.
+  - variable: NEXT_PUBLIC_AUTH_DISABLED
+    value: "true"
+    availability:
+      - BUILD
+      - RUNTIME
+
   # --- Firebase client config (safe to expose; baked into the client bundle) ---
   # NEXT_PUBLIC_ vars must be available at BUILD so they are inlined, and at RUNTIME.
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
