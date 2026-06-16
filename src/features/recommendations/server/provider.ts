@@ -77,12 +77,22 @@ export async function generateRecommendationCompletion(
   const retries = maxRetries();
   try {
     return await withBackoff(() => generateVertexCompletion(args), retries);
-  } catch {
+  } catch (err) {
     // Vertex tier exhausted — fail over to the Gemini Developer API tier.
+    // Server-only log; never reaches the client (route returns a generic 502).
+    console.warn(`[provider] Vertex tier failed, failing over to Gemini: ${errMessage(err)}`);
   }
   try {
     return await withBackoff(() => generateGeminiCompletion(args), retries);
-  } catch {
+  } catch (err) {
+    console.error(`[provider] Gemini fallback tier failed; chain exhausted: ${errMessage(err)}`);
     throw new ProviderUnavailableError();
   }
+}
+
+function errMessage(err: unknown): string {
+  const status = (err as { status?: number; code?: number })?.status ??
+    (err as { code?: number })?.code;
+  const msg = (err as Error)?.message ?? String(err);
+  return status ? `[${status}] ${msg}` : msg;
 }
