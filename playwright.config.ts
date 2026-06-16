@@ -18,7 +18,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    // Run the E2E against the mock provider so it is deterministic and needs no
+    // credentials (no Vertex/Gemini key, no Firebase project).
+    command: "AI_PROVIDER=mock npm run dev",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
   },

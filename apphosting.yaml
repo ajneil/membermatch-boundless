@@ -1,0 +1,84 @@
+# Firebase App Hosting configuration for MemberMatch AI.
+#
+# Auth model in production:
+#   - Vertex AI (primary provider) is KEYLESS — it uses the App Hosting runtime
+#     service account via ADC. Grant that SA roles/aiplatform.user (manual console/CLI step).
+#   - Firebase Admin (ID-token verification) is KEYLESS too — it uses ADC, so no
+#     client-email / private-key secrets are needed in production.
+#   - The ONLY true secret is GEMINI_API_KEY (the Developer API fallback tier),
+#     stored in Cloud Secret Manager and referenced below.
+#
+# Create the secret once with:
+#   firebase apphosting:secrets:set GEMINI_API_KEY
+
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
+
+env:
+  # --- AI provider (server-side only) ---
+  - variable: AI_PROVIDER
+    value: live
+    availability:
+      - RUNTIME
+
+  - variable: VERTEX_PROJECT_ID
+    value: membermatch-boundless
+    availability:
+      - RUNTIME
+
+  - variable: VERTEX_LOCATION
+    value: europe-west2
+    availability:
+      - RUNTIME
+
+  - variable: AI_REQUEST_TIMEOUT_MS
+    value: "10000"
+    availability:
+      - RUNTIME
+
+  - variable: AI_MAX_RETRIES
+    value: "3"
+    availability:
+      - RUNTIME
+
+  # Fallback tier secret (Blaze-billed Gemini Developer API key).
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability:
+      - RUNTIME
+
+  # Used by firebase-admin for ID-token verification. Admin auth itself is keyless
+  # (ADC), but the projectId is set explicitly for clarity.
+  - variable: FIREBASE_PROJECT_ID
+    value: membermatch-boundless
+    availability:
+      - RUNTIME
+
+  # --- Firebase client config (safe to expose; baked into the client bundle) ---
+  # NEXT_PUBLIC_ vars must be available at BUILD so they are inlined, and at RUNTIME.
+  # TODO: fill these in from the Firebase project's web app config.
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: TODO_FIREBASE_WEB_API_KEY
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: membermatch-boundless.firebaseapp.com
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: membermatch-boundless
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: TODO_FIREBASE_WEB_APP_ID
+    availability:
+      - BUILD
+      - RUNTIME
