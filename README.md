@@ -116,6 +116,14 @@ So `provider.ts` runs a **failover chain**: Vertex AI (primary) → Gemini Devel
 non-Google third tier (Heroku-hosted inference) is documented as the next fallback but not
 built in this version.
 
+**Verified live, with one honest caveat.** Vertex (primary) completes real recommendations
+end-to-end in live mode. The failover *mechanism* is proven: forcing a Vertex failure shows
+the chain catch the error, attempt the Gemini tier, and — when both are exhausted — return a
+controlled `502` and a graceful UI state (never raw provider output). The Gemini fallback's
+prepay credits are currently depleted, so the secondary gateway is wired and verified to
+execute but is not a hot standby able to serve traffic right now — a deliberate cost choice
+for a prototype, re-enabled by a billing top-up with no code change.
+
 A **mock provider** (`AI_PROVIDER=mock`) returns a deterministic, schema-valid,
 catalogue-grounded response with **no credentials at all** — used for tests, reviewers
 running the app cold, and the recorded demo (so it is immune to provider overload).
