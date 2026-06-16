@@ -58,9 +58,8 @@ env:
 
   # --- Firebase client config (safe to expose; baked into the client bundle) ---
   # NEXT_PUBLIC_ vars must be available at BUILD so they are inlined, and at RUNTIME.
-  # TODO: fill these in from the Firebase project's web app config.
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
-    value: TODO_FIREBASE_WEB_API_KEY
+    value: AIzaSyCukiQCmJRo-Zj8VH1aeKA67jeIXaVfIIg
     availability:
       - BUILD
       - RUNTIME
@@ -78,7 +77,7 @@ env:
       - RUNTIME
 
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID
-    value: TODO_FIREBASE_WEB_APP_ID
+    value: "1:990742323925:web:26950ea33009f39433f85c"
     availability:
       - BUILD
       - RUNTIME
