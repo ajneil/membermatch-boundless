@@ -67,6 +67,16 @@ describe("AuthGate", () => {
     expect(
       screen.getByRole("button", { name: /sign out/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /start over/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/member@example.com/)).toBeInTheDocument();
+  });
+
+  it("offers a Start over recovery control on the sign-in screen", async () => {
+    await renderGate({ disabled: false, user: null, loading: false });
+    expect(
+      screen.getByRole("button", { name: /start over/i }),
+    ).toBeInTheDocument();
   });
 });

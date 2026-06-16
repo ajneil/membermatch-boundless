@@ -293,6 +293,19 @@ Particular attention was paid to:
 - **Bleeding-edge toolchain quirks.** Next 16 dropped `next lint` (switched to `eslint .`
   directly); Zod v4's API differs from v3 (error access, top-level validators) and needed
   watching in the schema work.
+- **iOS Safari sign-in: "missing initial state".** Signing out then back in on iOS Safari
+  can land on Firebase's auth-handler page (`*.firebaseapp.com`) showing *"Unable to process
+  request due to missing initial state."* Cause: the app is served from `*.hosted.app` but
+  the Firebase `authDomain` is the cross-domain `membermatch-boundless.firebaseapp.com`, and
+  Safari's storage partitioning (ITP) makes the handler's `sessionStorage` initial state
+  unreadable. Because that page is on Firebase's own origin, the app cannot catch or restyle
+  it. **Mitigation shipped:** a "Start over" control (on the sign-in screen and the signed-in
+  bar) that signs out, clears web storage, and hard-reloads to a clean state — it covers
+  in-app weirdness but, by design, cannot touch the cross-origin handler page. **Real fix
+  (production):** serve the auth handler same-origin — a custom domain with `authDomain`
+  pointed at the app's own host plus a rewrite for `/__/auth/**` — so the storage is
+  first-party and never partitioned. Deferred as infrastructure beyond the take-home's scope;
+  desktop and most browsers are unaffected.
 
 ### How Claude Code helped
 

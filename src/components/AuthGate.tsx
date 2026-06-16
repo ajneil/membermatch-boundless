@@ -16,6 +16,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // Hook is always called (rules of hooks); it short-circuits when disabled.
   const { user, loading, signIn, signOut } = useAuth();
 
+  // Escape hatch back to a clean slate: sign out, clear web storage, then hard
+  // reload to the root. Useful when a sign-in attempt leaves the app in an odd
+  // state (e.g. iOS Safari cross-domain auth quirks). It cannot affect Firebase's
+  // own auth-handler page on firebaseapp.com — that's a different origin.
+  async function resetApp() {
+    try {
+      await signOut();
+    } catch {
+      // Best effort — reset should proceed even if sign-out fails.
+    }
+    try {
+      window.sessionStorage.clear();
+      window.localStorage.clear();
+    } catch {
+      // Storage can be unavailable (private mode); ignore and reload anyway.
+    }
+    window.location.assign("/");
+  }
+
   if (isAuthDisabled) {
     return <>{children}</>;
   }
@@ -25,7 +44,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    return <SignIn onSignIn={signIn} />;
+    return <SignIn onSignIn={signIn} onReset={resetApp} />;
   }
 
   return (
@@ -33,6 +52,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <SignedInBar
         label={user.displayName ?? user.email ?? "your account"}
         onSignOut={signOut}
+        onReset={resetApp}
       />
       {children}
     </>
@@ -55,7 +75,13 @@ function AuthLoading() {
   );
 }
 
-function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
+function SignIn({
+  onSignIn,
+  onReset,
+}: {
+  onSignIn: () => Promise<void>;
+  onReset: () => void;
+}) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +123,17 @@ function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
           {error}
         </p>
       ) : null}
+
+      <p className="mt-6 text-sm text-muted">
+        Stuck or seeing an error?{" "}
+        <button
+          type="button"
+          onClick={onReset}
+          className="font-semibold text-link underline underline-offset-2 hover:text-link/80"
+        >
+          Start over
+        </button>
+      </p>
     </div>
   );
 }
@@ -104,22 +141,33 @@ function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
 function SignedInBar({
   label,
   onSignOut,
+  onReset,
 }: {
   label: string;
   onSignOut: () => Promise<void>;
+  onReset: () => void;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
       <span className="text-sm text-muted">
         Signed in as <span className="font-semibold text-secondary">{label}</span>
       </span>
-      <button
-        type="button"
-        onClick={onSignOut}
-        className="rounded-pill border border-secondary px-4 py-1.5 text-sm font-semibold text-secondary transition-colors hover:bg-surface-soft"
-      >
-        Sign out
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onReset}
+          className="rounded-pill px-4 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-surface-soft hover:text-secondary"
+        >
+          Start over
+        </button>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="rounded-pill border border-secondary px-4 py-1.5 text-sm font-semibold text-secondary transition-colors hover:bg-surface-soft"
+        >
+          Sign out
+        </button>
+      </div>
     </div>
   );
 }
