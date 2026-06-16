@@ -18,8 +18,11 @@ runConfig:
 
 env:
   # --- AI provider (server-side only) ---
+  # Deployed in MOCK until the auth UI (Phase 5) lands: mock bypasses auth and
+  # needs no credentials, so the live URL is demoable end-to-end without 401s.
+  # Flip back to `live` once sign-in ships and GEMINI_API_KEY is set.
   - variable: AI_PROVIDER
-    value: live
+    value: mock
     availability:
       - RUNTIME
 
@@ -40,6 +43,12 @@ env:
 
   - variable: AI_MAX_RETRIES
     value: "3"
+    availability:
+      - RUNTIME
+
+  # Per-IP requests/minute on the recommend endpoint.
+  - variable: RATE_LIMIT_PER_MINUTE
+    value: "20"
     availability:
       - RUNTIME
 
