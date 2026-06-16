@@ -1,3 +1,4 @@
+import { getIdToken } from "@/lib/auth/firebase-client";
 import { RecommendationResponseSchema } from "../schema";
 import type { RecommendationResponse, RecommendRequest } from "../types";
 
@@ -35,16 +36,30 @@ function kindForStatus(status: number): RecommendationFailureKind {
  * empty `recommendations` array — the legitimate empty-state payload when
  * grounding removes every match. The UI branches on that length. (This is the
  * response schema, not the stricter AI-output schema which requires ≥1 item.)
+ *
+ * Auth: when an `idToken` is provided (or one is available from the signed-in
+ * member) it is sent as `Authorization: Bearer <idToken>`, which the server
+ * requires in live mode. When absent (mock mode / NEXT_PUBLIC_AUTH_DISABLED) no
+ * auth header is sent and the server bypasses the check.
  */
 export async function fetchRecommendations(
   input: RecommendRequest,
   signal?: AbortSignal,
+  idToken?: string,
 ): Promise<RecommendationResponse> {
+  const token = idToken ?? (await getIdToken());
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   let response: Response;
   try {
     response = await fetch("/api/recommend", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(input),
       signal,
     });

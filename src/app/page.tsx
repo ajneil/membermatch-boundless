@@ -1,3 +1,4 @@
+import { AuthGate } from "@/components/AuthGate";
 import { RecommendationExperience } from "@/features/recommendations/components/RecommendationExperience";
 
 export default function Home() {
@@ -25,7 +26,9 @@ export default function Home() {
           </p>
         </section>
 
-        <RecommendationExperience />
+        <AuthGate>
+          <RecommendationExperience />
+        </AuthGate>
       </main>
 
       <footer className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
