@@ -37,8 +37,12 @@ env:
     availability:
       - RUNTIME
 
+  # Per-provider-call timeout. Sized for cold starts: with minInstances: 0 the
+  # first request spins up an instance + initialises the Vertex client + fetches
+  # an ADC token before the model call, which can exceed a tight 10s budget and
+  # abort Vertex into the fallback tier. 30s gives that cold path headroom.
   - variable: AI_REQUEST_TIMEOUT_MS
-    value: "10000"
+    value: "30000"
     availability:
       - RUNTIME
 
