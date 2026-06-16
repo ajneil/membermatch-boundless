@@ -15,11 +15,38 @@ const CONFIDENCE_PRESENTATION: Record<
   low: { label: "Lower confidence", dot: "bg-secondary-light", text: "text-secondary-light" },
 };
 
+// Decorative, category-keyed glyphs give each card a visual anchor without
+// faking photography (no real image pipeline exists). The tile is purely
+// decorative and marked aria-hidden, so the emoji is never announced. Keys
+// mirror the catalogue's BenefitCategory union; an unexpected value falls back
+// to a generic glyph rather than crashing.
+const CATEGORY_GLYPH: Record<string, string> = {
+  "Days out": "🎟️",
+  Travel: "✈️",
+  "Food and drink": "🍽️",
+  Wellbeing: "🧘",
+  Community: "🤝",
+  Motoring: "🚗",
+  Family: "👪",
+  Culture: "🎭",
+};
+
+const FALLBACK_GLYPH = "✨";
+
 export function BenefitCard({ item }: BenefitCardProps) {
   const confidence = CONFIDENCE_PRESENTATION[item.confidence];
+  const glyph = CATEGORY_GLYPH[item.category] ?? FALLBACK_GLYPH;
 
   return (
-    <article className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+    <article className="flex gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+      <div
+        aria-hidden="true"
+        className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-surface-soft text-2xl text-secondary"
+      >
+        {glyph}
+      </div>
+
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="inline-block rounded-pill bg-surface-soft px-3 py-1 text-xs font-semibold uppercase tracking-wide text-secondary">
@@ -45,6 +72,7 @@ export function BenefitCard({ item }: BenefitCardProps) {
           Why this matched
         </p>
         <p className="mt-1 text-ink">{item.reason}</p>
+      </div>
       </div>
     </article>
   );
