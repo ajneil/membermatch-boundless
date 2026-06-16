@@ -252,11 +252,71 @@ Particular attention was paid to:
 
 ## Final Reflection Notes
 
-> Complete this section after the build is finished.
+### What worked well
 
-- **What worked well:**
-- **What changed from the original plan:**
-- **Bugs or issues encountered:**
-- **How Claude Code helped:**
-- **Where Claude Code was wrong or needed correction:**
-- **What I would do differently next time:**
+- **Freezing a shared contract before parallelising.** Committing the catalogue, Zod schemas,
+  types, and mock provider to `main` first meant two Claude Code agents could build the AI
+  pipeline and the UI concurrently in separate git worktrees without inventing divergent
+  shapes. The feature-sliced architecture made this clean — each slice owned its layer.
+- **The mock provider as a load-bearing decision.** `AI_PROVIDER=mock` returning a
+  deterministic, catalogue-grounded response meant tests, a cold reviewer run, and the
+  recorded demo all work with zero credentials and are immune to provider overload.
+- **Grounding as a step distinct from Zod.** Separating "is the response well-formed" (Zod)
+  from "do these benefits actually exist" (grounding) is what enforces the core guarantee that
+  the AI cannot invent benefits — and it caught a real edge case (see below).
+- **Test-first on the contract layers.** Writing failing tests against the schema/grounding
+  contract before implementing held the generated code to its contract.
+
+### What changed from the original plan
+
+- **Provider decision flipped to Vertex-primary.** The original lean was the Gemini Developer
+  API for setup simplicity. Real experience overrode this: the Developer API returned frequent
+  `503` overloads *even on a Blaze plan*, and making Vertex AI the primary (with Gemini as
+  fallback) resolved it. The architecture became an explicit failover chain.
+- **Testing scope increased.** Moved from "minimal tests" to a differentiated test-first
+  strategy (high coverage on logic/API, selective component tests, one Playwright E2E).
+- **The build ran in parallel, not strictly sequentially.** PROMPTS.md is written as linear
+  phases, but Phase 1 was split at the contract-freeze line and the independent UI and
+  pipeline phases ran concurrently via worktrees, then converged through PRs.
+
+### Bugs or issues encountered
+
+- **Empty-state vs `min(1)` schema contradiction.** The response envelope was specified as
+  "a `200` with a valid `AiRecommendation` whose `recommendations` is `[]`" — but the schema
+  required `min(1)`, so an empty array is *not* a valid `AiRecommendation`. Resolved by
+  splitting into two schemas: `AiRecommendationSchema` (`.min(1)`, validates raw model output)
+  and `RecommendationResponseSchema` (`.min(0)`, the post-grounding API body).
+- **Divergent branches during convergence.** A feature PR merged on GitHub while the
+  coordinating session had unpushed local commits, producing divergent `main`. Resolved with a
+  clean rebase (the PR had already carried the shared commits in, so only the coordinator's
+  later commits replayed).
+- **Bleeding-edge toolchain quirks.** Next 16 dropped `next lint` (switched to `eslint .`
+  directly); Zod v4's API differs from v3 (error access, top-level validators) and needed
+  watching in the schema work.
+
+### How Claude Code helped
+
+- Drafted the planning documents, scaffolded the project, and wrote the test-first schemas.
+- Ran the parallel build as separate agents over the frozen contract, with a coordinating
+  session reviewing PRs, running the integration-seam check, and resolving cross-cutting
+  contract decisions centrally.
+
+### Where Claude Code was wrong or needed correction
+
+- **The initial provider recommendation (Gemini Developer API over Vertex) was wrong** for this
+  workload — corrected by real production experience of overloads on Blaze.
+- **The response-envelope spec it wrote was self-contradictory** (the empty-state vs `min(1)`
+  issue above). It was caught by the *other* build agent flagging the seam, then fixed
+  centrally — a good argument for an explicit coordinator role rather than letting any one
+  agent self-resolve a shared-contract change.
+
+### What I would do differently next time
+
+- **Freeze the response *envelope*, not just the data shape, up front.** The empty-state
+  contradiction came from pinning the catalogue/schema but leaving the route's success/error
+  body shape implicit until merge time.
+- **Decide the PR-vs-direct-commit workflow before the first commit**, given `main`
+  auto-deploys — coordinator doc/config commits ideally go through the same PR gate.
+
+> Pending until the build fully lands: confirmation that the live app completes a real
+> recommendation end-to-end and that a forced Vertex failure falls over to Gemini (Phase 7).
