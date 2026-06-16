@@ -318,5 +318,23 @@ Particular attention was paid to:
 - **Decide the PR-vs-direct-commit workflow before the first commit**, given `main`
   auto-deploys — coordinator doc/config commits ideally go through the same PR gate.
 
-> Pending until the build fully lands: confirmation that the live app completes a real
-> recommendation end-to-end and that a forced Vertex failure falls over to Gemini (Phase 7).
+### Phase 7 live verification
+
+- **Vertex (primary) completes end-to-end live.** A real Google sign-in plus a real
+  recommendation request returns grounded cards via Vertex AI — verified locally with
+  `AI_PROVIDER=live` against Application Default Credentials.
+- **The failover *mechanism* is proven.** Forcing a Vertex failure (an invalid
+  `VERTEX_LOCATION`) produced exactly the intended chain, confirmed via the provider logs:
+  Vertex `404` is caught → the Gemini Developer API tier is attempted → both exhausted →
+  a controlled `502` → the UI's graceful "couldn't create recommendations" state. No crash,
+  no raw provider text reaching the client.
+- **Honest limitation: the Gemini fallback can't currently *complete*.** The fallback attempt
+  returned `429 RESOURCE_EXHAUSTED` ("prepayment credits depleted") — a billing state on the
+  Developer API key, not a code fault. I chose **not** to fund prepay credits for a prototype
+  whose primary (Vertex) is reliable: the failover path is wired and verified to execute and
+  fail safe, but the secondary gateway is not a hot standby able to serve traffic right now.
+  Re-enabling it is purely a billing top-up, no code change. This was a deliberate
+  cost-discipline trade-off, not an oversight.
+- **A key insight from this:** the silent failover `catch` blocks were made to log the failing
+  tier and status server-side — that observability is what surfaced the `404`→`429` chain
+  above, and it stays in as a small production-monitoring improvement.
