@@ -1,6 +1,13 @@
 // Server-only module: imports firebase-admin, which must never reach the client.
 // Enforced by the import boundary (only the route handler imports this).
-import { initializeApp, getApps, getApp, cert, type App } from "firebase-admin/app";
+import {
+  initializeApp,
+  getApps,
+  getApp,
+  cert,
+  applicationDefault,
+  type App,
+} from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 
 // Server-only: verifies a Firebase ID token on /api/recommend so the billable AI
@@ -21,11 +28,20 @@ function getAdminApp(): App {
   // Private keys are stored with literal "\n" in env — restore real newlines.
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
 
-  if (!projectId || !clientEmail || !privateKey) {
-    throw new Error("Firebase Admin credentials are not configured");
+  if (!projectId) {
+    throw new Error("FIREBASE_PROJECT_ID is not configured");
   }
 
-  app = initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
+  // Keyless by default: on App Hosting, ADC resolves to the runtime service
+  // account; locally it uses `gcloud auth application-default login`. An explicit
+  // service-account cert is only used when both halves are supplied (e.g. hosting
+  // off GCP, where ADC isn't available).
+  const credential =
+    clientEmail && privateKey
+      ? cert({ projectId, clientEmail, privateKey })
+      : applicationDefault();
+
+  app = initializeApp({ credential, projectId });
   return app;
 }
 
