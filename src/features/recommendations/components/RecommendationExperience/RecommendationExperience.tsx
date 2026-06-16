@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import {
@@ -40,6 +40,25 @@ export function RecommendationExperience() {
   const [result, setResult] = useState<RecommendationResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastRequest, setLastRequest] = useState<RecommendRequest | null>(null);
+  const asyncRegionRef = useRef<HTMLDivElement>(null);
+
+  // After submit, the async state (spinner, then results) renders below the
+  // form. For an older, non-technical audience it's easy to miss — so we bring
+  // the region into view whenever the status reaches an async state. Honour
+  // prefers-reduced-motion by skipping the smooth-scroll animation.
+  useEffect(() => {
+    if (status === "idle") return;
+    const region = asyncRegionRef.current;
+    if (!region) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    region.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [status]);
 
   async function runRecommendation(values: RecommendRequest) {
     setStatus("loading");
@@ -63,6 +82,16 @@ export function RecommendationExperience() {
     }
   }
 
+  // Re-run the recommendation with the member's follow-up answer appended to
+  // their original request, preserving the member context they supplied.
+  function handleRefine(answer: string) {
+    if (!lastRequest) return;
+    runRecommendation({
+      request: `${lastRequest.request}\n\nFollow-up: ${answer}`,
+      memberContext: lastRequest.memberContext,
+    });
+  }
+
   return (
     <div className="space-y-8">
       <RecommendationForm
@@ -70,25 +99,29 @@ export function RecommendationExperience() {
         isLoading={status === "loading"}
       />
 
-      {status === "loading" ? <LoadingState /> : null}
+      <div ref={asyncRegionRef} className="space-y-8">
+        {status === "loading" ? <LoadingState /> : null}
 
-      {status === "error" && errorMessage ? (
-        <ErrorMessage
-          message={errorMessage}
-          onRetry={lastRequest ? () => runRecommendation(lastRequest) : undefined}
-        />
-      ) : null}
+        {status === "error" && errorMessage ? (
+          <ErrorMessage
+            message={errorMessage}
+            onRetry={
+              lastRequest ? () => runRecommendation(lastRequest) : undefined
+            }
+          />
+        ) : null}
 
-      {status === "empty" ? (
-        <EmptyState
-          title="No strong matches yet"
-          message="We couldn't find a strong match from the current catalogue. Try adding a little more detail, such as your location, interests, or who the activity is for."
-        />
-      ) : null}
+        {status === "empty" ? (
+          <EmptyState
+            title="No strong matches yet"
+            message="We couldn't find a strong match from the current catalogue. Try adding a little more detail, such as your location, interests, or who the activity is for."
+          />
+        ) : null}
 
-      {status === "success" && result ? (
-        <RecommendationResults result={result} />
-      ) : null}
+        {status === "success" && result ? (
+          <RecommendationResults result={result} onRefine={handleRefine} />
+        ) : null}
+      </div>
     </div>
   );
 }
