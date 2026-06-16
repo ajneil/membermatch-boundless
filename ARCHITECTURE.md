@@ -233,16 +233,22 @@ This is the contract between the route (server) and the UI client, and is **pinn
 two parallel build streams cannot diverge. The freeze fixes the *shape of the data*; this
 fixes the *shape of the response*.
 
-- **Success (`200`):** the body is the bare grounded `AiRecommendation` object —
+- **Success (`200`):** the body is the bare grounded recommendation object —
   `{ userIntentSummary, recommendations[], missingInformation[], followUpQuestion? }`.
-  No wrapper, no `data`/`status` envelope. The grounded-empty case is still a `200` with a
-  valid `AiRecommendation` whose `recommendations` is `[]`.
+  No wrapper, no `data`/`status` envelope. It validates against
+  **`RecommendationResponseSchema`**, *not* `AiRecommendationSchema`: grounding can drop every
+  invented benefitId, so `recommendations` may be `[]`. The grounded-empty case is a normal
+  `200` with `recommendations: []` (plus a valid `userIntentSummary`/`missingInformation`) —
+  the UI branches to its empty state on `recommendations.length === 0`, not on status code.
 - **Error (non-`2xx`):** the body is `{ error: string }` — a safe, user-facing message only.
   Never raw model output, provider messages, or stack traces.
 
-The client (`features/recommendations/api/recommend.ts`) parses a `200` directly as
-`AiRecommendation` (re-validating with the Zod schema is fine), and reads `error` from any
-non-`2xx`.
+Two schemas, deliberately: `AiRecommendationSchema` (`.min(1)`) validates **raw model
+output** — zero recommendations from the model is a failure and triggers the retry path.
+`RecommendationResponseSchema` (`.min(0)`) is the **post-grounding API body**. The route
+returns the latter; the client (`features/recommendations/api/recommend.ts`) parses a `200`
+as `RecommendationResponse` (re-validating with that schema is fine) and reads `error` from
+any non-`2xx`. `followUpQuestion` is optional — render it conditionally.
 
 #### Endpoint Authentication
 

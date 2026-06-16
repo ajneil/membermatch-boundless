@@ -13,20 +13,30 @@ export const RecommendRequestSchema = z.object({
     .optional(),
 });
 
+export const RecommendationItemSchema = z.object({
+  benefitId: z.string().min(1),
+  title: z.string().min(1),
+  category: z.string().min(1),
+  reason: z.string().min(1),
+  confidence: z.enum(["low", "medium", "high"]),
+});
+
+// Validates RAW MODEL OUTPUT: the model must propose 1–5 recommendations.
+// Zero recommendations from the model is a failure and triggers the retry path.
 export const AiRecommendationSchema = z.object({
   userIntentSummary: z.string().min(1),
-  recommendations: z
-    .array(
-      z.object({
-        benefitId: z.string().min(1),
-        title: z.string().min(1),
-        category: z.string().min(1),
-        reason: z.string().min(1),
-        confidence: z.enum(["low", "medium", "high"]),
-      })
-    )
-    .min(1)
-    .max(5),
+  recommendations: z.array(RecommendationItemSchema).min(1).max(5),
+  missingInformation: z.array(z.string()),
+  followUpQuestion: z.string().optional(),
+});
+
+// The API 200 response body. After grounding drops any invented benefitIds, the
+// list may legitimately be empty — so this allows 0–5. An empty array is the
+// valid empty-state payload (a 200, not an error). This is what the route returns
+// and what the UI client parses.
+export const RecommendationResponseSchema = z.object({
+  userIntentSummary: z.string().min(1),
+  recommendations: z.array(RecommendationItemSchema).max(5),
   missingInformation: z.array(z.string()),
   followUpQuestion: z.string().optional(),
 });

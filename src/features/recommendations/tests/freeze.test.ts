@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { AiRecommendationSchema, RecommendRequestSchema } from "../schema";
+import {
+  AiRecommendationSchema,
+  RecommendRequestSchema,
+  RecommendationResponseSchema,
+} from "../schema";
 import { catalogue, catalogueIds, getBenefitById } from "../server/catalogue";
 import { buildMockRecommendation } from "../server/provider.mock";
 
@@ -37,6 +41,24 @@ describe("AiRecommendationSchema", () => {
     const { userIntentSummary, ...missing } = base;
     void userIntentSummary;
     expect(AiRecommendationSchema.safeParse(missing).success).toBe(false);
+  });
+
+  it("rejects zero recommendations as model output", () => {
+    const empty = { ...base, recommendations: [] };
+    expect(AiRecommendationSchema.safeParse(empty).success).toBe(false);
+  });
+});
+
+describe("RecommendationResponseSchema (post-grounding API body)", () => {
+  const base = buildMockRecommendation();
+
+  it("accepts an empty recommendations array as a valid empty-state response", () => {
+    const empty = { ...base, recommendations: [] };
+    expect(RecommendationResponseSchema.safeParse(empty).success).toBe(true);
+  });
+
+  it("accepts a normal populated response", () => {
+    expect(RecommendationResponseSchema.safeParse(base).success).toBe(true);
   });
 });
 
