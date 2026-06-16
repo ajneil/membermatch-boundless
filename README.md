@@ -60,10 +60,10 @@ Example users:
 | Language | TypeScript |
 | UI | React |
 | Auth | Firebase Auth |
-| AI provider | Gemini Flash (via provider adapter) |
-| Validation | Zod |
+| AI provider | Gemini Flash — Vertex AI (primary) → Gemini Developer API (fallback), via a provider adapter |
+| Validation | Zod (schema) + catalogue grounding |
 | Styling | Tailwind CSS |
-| Testing | Vitest + React Testing Library |
+| Testing | Vitest + React Testing Library + Playwright |
 | Deployment | Firebase App Hosting |
 
 ---
@@ -95,12 +95,30 @@ The server then validates the output with Zod before returning it to the fronten
 
 ## Why Gemini Flash
 
-Gemini Flash was chosen as the runtime AI provider for this project because:
+Gemini Flash was chosen as the runtime model because:
 
 - **Low latency and cost** — well-suited for a short-context recommendation task where response time matters
-- **Strong structured output support** — handles JSON-mode responses reliably, which pairs well with the Zod validation layer
-- **Easy setup** — straightforward API key configuration with no complex SDK overhead
-- **Swappable** — the provider adapter means switching to OpenAI or Anthropic requires changing only the adapter file
+- **Strong structured output support** — `responseMimeType: application/json` + `responseSchema` push the model to emit parseable JSON, which pairs well with the Zod validation layer
+- **Swappable** — the provider adapter isolates SDK details, so the rest of the app does not depend on Gemini directly
+
+### Access decision: Vertex primary, Gemini Developer API fallback
+
+The same Gemini Flash model is reachable through two gateways, and the choice between
+them was driven by real reliability experience, not theory:
+
+- The **Gemini Developer API** (API-key access) returned frequent `503` "model overloaded"
+  errors — and crucially this happened **even on a Blaze (paid) plan**, not just the free tier.
+- Moving the **primary** path to **Vertex AI** (keyless, via Application Default Credentials
+  locally and the App Hosting runtime service account in production) resolved the overloads.
+
+So `provider.ts` runs a **failover chain**: Vertex AI (primary) → Gemini Developer API
+(fallback) on overload, with exponential-backoff retry per tier before failing over. A
+non-Google third tier (Heroku-hosted inference) is documented as the next fallback but not
+built in this version.
+
+A **mock provider** (`AI_PROVIDER=mock`) returns a deterministic, schema-valid,
+catalogue-grounded response with **no credentials at all** — used for tests, reviewers
+running the app cold, and the recorded demo (so it is immune to provider overload).
 
 ---
 
@@ -123,55 +141,73 @@ The recommendation flow is intentionally bounded by a known catalogue. This redu
 ## Architecture
 
 ```txt
-User input
-  ↓
-Frontend form
-  ↓
+Signed-in member (Firebase Auth)
+  ↓  request + ID token
 POST /api/recommend
-  ↓
-Request validation
+  ↓  verify ID token (bypassed in mock mode) · rate limit
+Request validation (Zod)
   ↓
 Mock catalogue loaded server-side
   ↓
-Prompt builder
+Prompt builder  (catalogue + JSON shape + "do not invent" + request framed as DATA)
   ↓
-AI provider adapter
+AI provider adapter   →  Vertex (primary) → Gemini (fallback)  |  mock
   ↓
-Model response parsed
+JSON.parse  (its own failure path)
   ↓
-Zod validation
+Zod validation  (AiRecommendationSchema)
   ↓
+Grounding  (drop unknown benefitIds; title/category from catalogue)
+  ↓  RecommendationResponse
 Recommendation cards rendered
 ```
 
-Provider-specific AI code is isolated behind a small adapter so the app can swap between Gemini, OpenAI, or Anthropic with minimal changes.
+The code is **feature-sliced** (`src/features/recommendations/`): UI, client API, and
+server logic each own their layer, with server-only modules (provider, prompt, grounding,
+catalogue) never imported by client components. Provider-specific AI code is isolated behind
+a small adapter, so swapping or extending the failover chain only touches the adapter.
 
 ---
 
-## Schema Validation
+## Schema Validation and Grounding
 
-The model output is not trusted directly.
+The model is an untrusted external dependency, so its output passes through **two distinct
+checks** before it reaches the user. They catch different failures.
 
-The expected response is validated using Zod:
+### 1. Schema validation (Zod) — checks the *shape*
+
+`JSON.parse` and Zod validation are separate steps with separate failure handling (parseable
+JSON is not enough — it must match the application contract). Two schemas are used
+deliberately:
 
 ```ts
+// Validates RAW MODEL OUTPUT — the model must propose 1–5 recommendations.
+// Zero recommendations from the model is a failure and triggers a retry.
 const AiRecommendationSchema = z.object({
-  userIntentSummary: z.string(),
-  recommendations: z.array(
-    z.object({
-      benefitId: z.string(),
-      title: z.string(),
-      category: z.string(),
-      reason: z.string(),
-      confidence: z.enum(["low", "medium", "high"]),
-    })
-  ),
+  userIntentSummary: z.string().min(1),
+  recommendations: z.array(RecommendationItemSchema).min(1).max(5),
   missingInformation: z.array(z.string()),
   followUpQuestion: z.string().optional(),
 });
+
+// The API response body — AFTER grounding, the list may legitimately be empty,
+// so this allows 0–5. An empty array is a valid 200 empty-state, not an error.
+const RecommendationResponseSchema = AiRecommendationSchema.extend({
+  recommendations: z.array(RecommendationItemSchema).max(5),
+});
 ```
 
-This means valid JSON is not enough. The response must match the application contract before being shown to the user.
+### 2. Grounding — checks the *facts*
+
+Zod confirms the response is well-formed, but it does **not** know the catalogue. A separate
+grounding step enforces the core product guarantee that **the AI cannot invent benefits**:
+
+- Any recommendation whose `benefitId` is not in the catalogue is **dropped**.
+- For the rest, the display `title` and `category` are **overwritten from the catalogue**, so
+  what the user sees never comes from the model — only the `reason` is model-authored text.
+
+If grounding removes everything, the API returns a `200` empty-state (handled in the UI as
+"no strong match"), never a fabricated result.
 
 ---
 
@@ -191,30 +227,47 @@ Create `.env.local` from `.env.example`:
 cp .env.example .env.local
 ```
 
-Then fill in your values:
-
-```env
-# Firebase client config
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
-
-# AI provider
-GEMINI_API_KEY=
-```
+> **Run it cold with zero credentials.** Set `AI_PROVIDER=mock` and the app runs the full
+> flow — form → API → grounded cards — with **no Gemini key and no Firebase project**
+> (auth is bypassed in mock mode). This is the recommended way to review the app and is how
+> the tests and the recorded demo run. Only `live` mode needs real credentials.
 
 ### 3. Run locally
 
 ```bash
-npm run dev
+npm run dev          # uses whatever AI_PROVIDER is set in .env.local
+AI_PROVIDER=mock npm run dev   # force mock mode for a credential-free run
 ```
 
 ### 4. Run tests
 
 ```bash
-npm test
+npm test             # unit + integration (Vitest, mock provider)
+npm run test:e2e     # Playwright happy path (runs the dev server in mock mode)
+npm run typecheck
 ```
+
+---
+
+## Required Environment Variables
+
+| Variable | Mode | Purpose |
+|---|---|---|
+| `AI_PROVIDER` | both | `mock` (no credentials) or `live` (real failover chain) |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | live | Firebase client config (safe to expose) |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | live | Firebase client config |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | live | Firebase client config |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | live | Firebase client config |
+| `VERTEX_PROJECT_ID` | live | Vertex AI project (primary provider) |
+| `VERTEX_LOCATION` | live | Vertex region, e.g. `europe-west2` |
+| `GEMINI_API_KEY` | live | Gemini Developer API key (fallback tier) |
+| `AI_REQUEST_TIMEOUT_MS` | live | Provider call timeout (default `10000`) |
+| `AI_MAX_RETRIES` | live | Backoff retries per tier before failing over |
+| `FIREBASE_PROJECT_ID` | live | Server-side Firebase Admin (ID-token verification) |
+
+**Keyless in production:** on Firebase App Hosting, Vertex AI and Firebase Admin both
+authenticate via the runtime service account (ADC), so the only secret stored in Secret
+Manager is `GEMINI_API_KEY`. Locally, Vertex uses `gcloud auth application-default login`.
 
 ---
 
@@ -263,8 +316,9 @@ The AI provider is isolated so the app can switch between Gemini, OpenAI, or Ant
 - Add an admin catalogue editor
 - Add a retrieval layer for larger catalogues
 - Add an eval dataset for common member scenarios
-- Add Playwright e2e coverage
-- Add rate limiting and stronger server-side auth checks
+- Extend the failover chain with the non-Google third tier (Heroku-hosted inference)
+- Broaden the single Playwright happy path into a fuller E2E suite
+- Add stronger server-side auth/session checks and CI for tests + lint
 - Add analytics for recommendation usage and model validation failures
 
 ---
@@ -279,10 +333,19 @@ It helped with:
 
 - Scoping the challenge and drafting planning documents
 - Generating boilerplate and folder structure
-- Creating schemas and tests
+- Creating schemas and tests (test-first on the logic and API layers)
 - Drafting and iterating on the AI prompt
 - Reviewing edge cases
 - Improving documentation
+
+**Parallel agents over a frozen contract.** The feature-sliced architecture let the build run
+partly in parallel: a shared contract (catalogue, Zod schemas, types, mock provider) was
+frozen first, then two Claude Code agents worked concurrently in separate **git worktrees** —
+one on the AI pipeline + API route, one on the UI — each building against the frozen contract
+without touching it. A coordinating session reviewed both via pull requests and merged. The
+one contract gap this surfaced (grounding can drop every recommendation, so the API response
+schema must allow an empty list where the model-output schema does not) was resolved centrally
+and propagated to both streams.
 
 Key decisions — including scope, architecture, trade-offs, validation strategy, and final code review — were made deliberately and documented before or during implementation.
 
