@@ -6,8 +6,8 @@ import type { AiRecommendation, RecommendationResponse } from "../types";
 // the *content* against the catalogue.
 //
 //  - Any recommendation whose benefitId is not in the catalogue is dropped.
-//  - For survivors, title and category are taken from the catalogue, so the
-//    display data the user sees never comes from the model.
+//  - For survivors, title, category and description are taken from the
+//    catalogue, so the display data the user sees never comes from the model.
 //  - reason and confidence are model-authored and kept as-is.
 //
 // The result may legitimately have zero recommendations (the model invented all
@@ -24,6 +24,7 @@ export function groundRecommendation(
         benefitId: benefit.id,
         title: benefit.title,
         category: benefit.category,
+        description: benefit.description,
         reason: rec.reason,
         confidence: rec.confidence,
       },
