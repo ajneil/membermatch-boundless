@@ -15,6 +15,33 @@ architectural decision not covered by the docs, stop and ask."
 
 ---
 
+## How this build was actually run (parallel via git worktrees)
+
+The phases below are written sequentially, but the build was run **partly in parallel** to
+match the feature-sliced architecture. The order was:
+
+1. **Phase 0** (setup) on `main`.
+2. **Contract freeze** on `main`: the data/contract half of Phase 1 — `catalogue.ts`,
+   `schema.ts`, `types.ts`, and `server/provider.mock.ts` (+ contract tests) — committed
+   first so both parallel streams build against one agreed shape. This is the dependency
+   that makes parallelism safe.
+3. **Two parallel streams**, each a `git worktree` off the freeze commit, each driven by its
+   own Claude Code agent:
+   - `feature/ai-pipeline` → rest of **Phase 1** (`prompt.ts`, `grounding.ts`, live
+     providers) + **Phase 2** (API route).
+   - `feature/recommendations-ui` → **Phases 3–4** (form, results, async states), built
+     against the frozen schema/types and the mock provider.
+4. **Convergence** back on `main`: merge both branches, then **Phase 5** (auth), **Phase 6**
+   (component tests + one Playwright E2E in mock mode), **Phase 7** (deploy), **Phase 8**
+   (README/reflection).
+
+The phase prompts are unchanged — parallelism only re-slices Phase 1 at the freeze line and
+runs the independent UI and pipeline phases concurrently. Each worktree agent is told to
+**import the frozen contract, not redefine it**. A single-agent run can still follow the
+phases straight through, top to bottom.
+
+---
+
 ## Phase 0 — Setup, env, and a proven deploy
 
 > Initialise a Next.js (App Router) + TypeScript project in this repo, following the
