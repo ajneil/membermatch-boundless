@@ -30,13 +30,22 @@ export const AiRecommendationSchema = z.object({
   followUpQuestion: z.string().optional(),
 });
 
+// A grounded recommendation item. After grounding, each surviving item also
+// carries the benefit `description` taken from the catalogue (never the model),
+// so the UI can show real catalogue detail. The raw-model-output item schema
+// (RecommendationItemSchema) is deliberately left without a description.
+export const GroundedRecommendationItemSchema = RecommendationItemSchema.extend({
+  description: z.string().min(1),
+});
+
 // The API 200 response body. After grounding drops any invented benefitIds, the
 // list may legitimately be empty — so this allows 0–5. An empty array is the
 // valid empty-state payload (a 200, not an error). This is what the route returns
-// and what the UI client parses.
+// and what the UI client parses. Items are grounded, so they include the
+// catalogue-sourced description.
 export const RecommendationResponseSchema = z.object({
   userIntentSummary: z.string().min(1),
-  recommendations: z.array(RecommendationItemSchema).max(5),
+  recommendations: z.array(GroundedRecommendationItemSchema).max(5),
   missingInformation: z.array(z.string()),
   followUpQuestion: z.string().optional(),
 });

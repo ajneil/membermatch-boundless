@@ -6,6 +6,7 @@ import {
 } from "../schema";
 import { catalogue, catalogueIds, getBenefitById } from "../server/catalogue";
 import { buildMockRecommendation } from "../server/provider.mock";
+import { groundRecommendation } from "../server/grounding";
 
 describe("RecommendRequestSchema", () => {
   it("accepts a valid request", () => {
@@ -50,15 +51,18 @@ describe("AiRecommendationSchema", () => {
 });
 
 describe("RecommendationResponseSchema (post-grounding API body)", () => {
-  const base = buildMockRecommendation();
+  // The response schema validates the POST-grounding body, whose items carry the
+  // catalogue-sourced description. So the fixture must be a grounded body, not
+  // the raw mock model output.
+  const grounded = groundRecommendation(buildMockRecommendation());
 
   it("accepts an empty recommendations array as a valid empty-state response", () => {
-    const empty = { ...base, recommendations: [] };
+    const empty = { ...grounded, recommendations: [] };
     expect(RecommendationResponseSchema.safeParse(empty).success).toBe(true);
   });
 
   it("accepts a normal populated response", () => {
-    expect(RecommendationResponseSchema.safeParse(base).success).toBe(true);
+    expect(RecommendationResponseSchema.safeParse(grounded).success).toBe(true);
   });
 });
 

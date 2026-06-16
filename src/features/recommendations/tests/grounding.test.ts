@@ -57,6 +57,11 @@ describe("groundRecommendation", () => {
     expect(result.recommendations[0].title).not.toBe("MODEL TITLE");
   });
 
+  it("takes description from the catalogue, never the model", () => {
+    const result = groundRecommendation(aiResponse());
+    expect(result.recommendations[0].description).toBe(valid.description);
+  });
+
   it("preserves model-authored reason and confidence", () => {
     const result = groundRecommendation(aiResponse());
     expect(result.recommendations[0].reason).toBe("Regular local meetups.");

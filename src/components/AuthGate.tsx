@@ -113,7 +113,7 @@ function SignIn({
         onClick={handleSignIn}
         disabled={submitting}
         aria-disabled={submitting}
-        className="mt-6 inline-flex items-center justify-center rounded-pill bg-primary px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-6 inline-flex items-center justify-center rounded-pill bg-primary px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-primary-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60"
       >
         {submitting ? "Signing you in…" : "Sign in with Google"}
       </button>
@@ -129,7 +129,7 @@ function SignIn({
         <button
           type="button"
           onClick={onReset}
-          className="font-semibold text-link underline underline-offset-2 hover:text-link/80"
+          className="rounded-sm font-semibold text-link underline underline-offset-2 hover:text-link/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
         >
           Start over
         </button>
@@ -149,21 +149,21 @@ function SignedInBar({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
-      <span className="text-sm text-muted">
+      <span className="text-sm text-secondary">
         Signed in as <span className="font-semibold text-secondary">{label}</span>
       </span>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onReset}
-          className="rounded-pill px-4 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-surface-soft hover:text-secondary"
+          className="rounded-pill px-4 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-surface-soft hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
         >
           Start over
         </button>
         <button
           type="button"
           onClick={onSignOut}
-          className="rounded-pill border border-secondary px-4 py-1.5 text-sm font-semibold text-secondary transition-colors hover:bg-surface-soft"
+          className="rounded-pill border border-secondary px-4 py-1.5 text-sm font-semibold text-secondary transition-colors hover:bg-surface-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
         >
           Sign out
         </button>

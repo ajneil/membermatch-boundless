@@ -52,6 +52,7 @@ export function RecommendationForm({
 
   const requestId = useId();
   const helperId = useId();
+  const exampleId = useId();
   const errorId = useId();
   const lifeStageId = useId();
   const locationId = useId();
@@ -113,11 +114,19 @@ export function RecommendationForm({
           onChange={(event) => setRequest(event.target.value)}
           rows={4}
           maxLength={MAX_REQUEST_LENGTH}
-          aria-describedby={error ? `${helperId} ${errorId}` : helperId}
+          aria-describedby={
+            error
+              ? `${helperId} ${exampleId} ${errorId}`
+              : `${helperId} ${exampleId}`
+          }
           aria-invalid={error ? true : undefined}
-          placeholder="I'm retired and looking for local social activities near Brighton."
-          className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-ink placeholder:text-muted focus:border-secondary"
+          placeholder="Describe what you're looking for…"
+          className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-ink placeholder:text-muted focus:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
         />
+        <p id={exampleId} className="mt-2 text-sm text-muted">
+          For example: I&apos;m retired and looking for local social activities
+          near Brighton.
+        </p>
         {error ? (
           <p id={errorId} role="alert" className="mt-2 text-sm font-medium text-error">
             {error}
@@ -125,7 +134,11 @@ export function RecommendationForm({
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+      <p className="mt-6 text-sm text-muted">
+        These help us tailor your results.
+      </p>
+
+      <div className="mt-3 grid gap-6 sm:grid-cols-2">
         <div>
           <label
             htmlFor={lifeStageId}
@@ -138,7 +151,7 @@ export function RecommendationForm({
             id={lifeStageId}
             value={lifeStage}
             onChange={(event) => setLifeStage(event.target.value as LifeStage | "")}
-            className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-ink focus:border-secondary"
+            className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-ink focus:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             <option value="">No preference</option>
             {LIFE_STAGE_OPTIONS.map((option) => (
@@ -163,7 +176,7 @@ export function RecommendationForm({
             onChange={(event) => setLocation(event.target.value)}
             maxLength={100}
             placeholder="e.g. Brighton"
-            className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-ink placeholder:text-muted focus:border-secondary"
+            className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-ink placeholder:text-muted focus:border-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           />
         </div>
       </div>
@@ -178,9 +191,9 @@ export function RecommendationForm({
             return (
               <label
                 key={interest}
-                className={`cursor-pointer rounded-pill border px-4 py-2 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-link ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-pill border px-4 py-2 text-sm transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-link ${
                   checked
-                    ? "border-secondary bg-surface-soft font-semibold text-secondary"
+                    ? "border-primary bg-primary font-semibold text-white"
                     : "border-border bg-surface text-ink hover:bg-surface-muted"
                 }`}
               >
@@ -190,6 +203,11 @@ export function RecommendationForm({
                   onChange={() => toggleInterest(interest)}
                   className="sr-only"
                 />
+                {checked ? (
+                  <span aria-hidden="true" className="font-semibold">
+                    ✓
+                  </span>
+                ) : null}
                 {interest}
               </label>
             );
@@ -202,7 +220,7 @@ export function RecommendationForm({
           type="submit"
           disabled={isLoading}
           aria-disabled={isLoading}
-          className="inline-flex items-center justify-center rounded-pill bg-primary px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center rounded-pill bg-primary px-7 py-3 text-base font-semibold text-white transition-colors hover:bg-primary-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLoading ? "Finding your matches…" : "Find my matches"}
         </button>

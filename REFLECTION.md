@@ -190,6 +190,14 @@ Cloud Functions would be the right tool if the recommendation flow were schedule
 - Add CI for tests and linting
 - Add a scheduled Cloud Function for pre-computed recommendations
 
+#### Deliberately deferred UI polish
+
+A few UI refinements were consciously left out as scope choices, not oversights:
+
+- **Joined search-bar input group for the follow-up question** — purely cosmetic; the current stacked input + button layout is already functional and accessible.
+- **First-visit dismissible disclaimer banner** — the persistent footer disclaimer already covers this, and is arguably better for a reviewer, who should always see it rather than dismiss it once.
+- **Swapping category emoji tiles for an SVG icon library** — would add a dependency for marginal visual gain; the dependency-free emoji tiles are adequate as decorative anchors.
+
 ### Production improvements
 
 - Integrate with a real member identity provider

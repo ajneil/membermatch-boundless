@@ -1,7 +1,10 @@
-import type { Confidence, RecommendationItem } from "../../types";
+"use client";
+
+import { useId, useState } from "react";
+import type { Confidence, GroundedRecommendationItem } from "../../types";
 
 type BenefitCardProps = {
-  item: RecommendationItem;
+  item: GroundedRecommendationItem;
 };
 
 // Confidence is conveyed with words and a coloured dot, never colour alone, so
@@ -36,6 +39,8 @@ const FALLBACK_GLYPH = "✨";
 export function BenefitCard({ item }: BenefitCardProps) {
   const confidence = CONFIDENCE_PRESENTATION[item.confidence];
   const glyph = CATEGORY_GLYPH[item.category] ?? FALLBACK_GLYPH;
+  const [showDetail, setShowDetail] = useState(false);
+  const detailId = useId();
 
   return (
     <article className="flex gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
@@ -72,6 +77,23 @@ export function BenefitCard({ item }: BenefitCardProps) {
           Why this matched
         </p>
         <p className="mt-1 text-ink">{item.reason}</p>
+      </div>
+
+      <div className="mt-4">
+        <button
+          type="button"
+          onClick={() => setShowDetail((open) => !open)}
+          aria-expanded={showDetail}
+          aria-controls={detailId}
+          className="rounded-sm text-sm font-semibold text-link underline underline-offset-2 transition-colors hover:text-link/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+        >
+          {showDetail ? "Hide detail" : "More detail"}
+        </button>
+        {showDetail ? (
+          <p id={detailId} className="mt-2 text-sm text-secondary">
+            {item.description}
+          </p>
+        ) : null}
       </div>
       </div>
     </article>
