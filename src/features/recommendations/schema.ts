@@ -7,7 +7,7 @@ export const RecommendRequestSchema = z.object({
       lifeStage: z
         .enum(["working", "retired", "family", "carer", "flexible"])
         .optional(),
-      interests: z.array(z.string()).max(8).optional(),
+      interests: z.array(z.string().max(50)).max(8).optional(),
       location: z.string().max(100).optional(),
     })
     .optional(),

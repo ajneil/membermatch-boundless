@@ -21,6 +21,14 @@ describe("RecommendRequestSchema", () => {
     const result = RecommendRequestSchema.safeParse({ request: "hi" });
     expect(result.success).toBe(false);
   });
+
+  it("rejects an over-long interest (bounds the injection surface)", () => {
+    const result = RecommendRequestSchema.safeParse({
+      request: "I'm looking for local activities.",
+      memberContext: { interests: ["x".repeat(51)] },
+    });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("AiRecommendationSchema", () => {
